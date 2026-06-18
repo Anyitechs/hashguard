@@ -37,9 +37,7 @@ Where:
 
 Paste the resulting cryptographic block at the bottom of your PR description:
 
----
 POW-NONCE: 84729
----
 
 The GitHub Action will validate your hash instantly, signaling to the maintainers that your Pull Request is backed by genuine computational effort and ready for review.
 
