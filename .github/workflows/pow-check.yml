@@ -1,0 +1,54 @@
+name: Proof of Work Validator
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize]
+
+jobs:
+  verify-pow:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Read Required Difficulty
+        id: get_difficulty
+        run: |
+          DIFFICULTY=$(cat .github/pow_difficulty.txt | tr -d '[:space:]')
+          echo "difficulty=$DIFFICULTY" >> $GITHUB_OUTPUT
+
+      - name: Extract Nonce from PR Body
+        id: get_nonce
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          # Use grep to find the POW-NONCE: <number> pattern
+          NONCE=$(echo "$PR_BODY" | grep -oP 'POW-NONCE:\s*\K\d+' || echo "MISSING")
+          if [ "$NONCE" = "MISSING" ]; then
+            echo "Error: No valid POW-NONCE found in PR body."
+            exit 1
+          fi
+          echo "nonce=$NONCE" >> $GITHUB_OUTPUT
+
+      - name: Validate Proof of Work
+        env:
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.head_ref }}
+          DIFFICULTY: ${{ steps.get_difficulty.outputs.difficulty }}
+          NONCE: ${{ steps.get_nonce.outputs.nonce }}
+        run: |
+          PAYLOAD="${REPO}:${BRANCH}:${NONCE}"
+          HASH=$(echo -n "$PAYLOAD" | sha256sum | awk '{print $1}')
+          
+          TARGET=$(printf '0%.0s' $(seq 1 $DIFFICULTY))
+          
+          echo "Computed Hash: $HASH"
+          echo "Required Target Prefix: $TARGET"
+          
+          if [[ $HASH == $TARGET* ]]; then
+            echo "✅ Proof of Work is Valid!"
+            exit 0
+          else
+            echo "❌ Invalid Proof of Work. Hash does not meet difficulty target."
+            exit 1
+          fi
